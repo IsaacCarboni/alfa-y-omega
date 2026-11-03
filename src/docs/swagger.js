@@ -22,14 +22,37 @@ const swaggerOptions = {
         components: {
             securitySchemes: {
                 cookieAuth: {
-                    type: apiKey,
-                    in: cookie,
-                    name: currentUser,
+                    type: 'apiKey',
+                    in: 'cookie',
+                    name: 'currentUser',
                 },
             },
+            // 👇 Agregamos el Schema reutilizable para los errores del middleware
+            schemas: {
+                ErrorResponse: {
+                    type: 'object',
+                    properties: {
+                        status: {
+                            type: 'string',
+                            example: 'error',
+                            description: 'Estado de la respuesta'
+                        },
+                        error: {
+                            type: 'string',
+                            example: 'ValidationError: Campos incompletos o inválidos',
+                            description: 'Descripción detallada del error'
+                        },
+                        statusCode: {
+                            type: 'integer',
+                            example: 400,
+                            description: 'Código de estado HTTP'
+                        }
+                    }
+                }
+            }
         },
     },
-    // 👈 Apuntamos directamente a los archivos de rutas de JS donde pusimos el JSDoc
+    // Apunta a los archivos de rutas de JS donde está documentado con JSDoc
     apis: [`${path.join(__dirname, '../routes/**/*.js')}`],
 };
 

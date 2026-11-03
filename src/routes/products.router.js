@@ -15,7 +15,11 @@ const router = Router();
  *         description: Lista de productos obtenida exitosamente.
  *       500:
  *         description: Error interno del servidor.
- *   
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ * 
  *   post:
  *     summary: Registrar un nuevo producto o corte de carne
  *     tags: [Products]
@@ -40,22 +44,32 @@ const router = Router();
  *                 example: Carne Vacuna
  *               pricePerKg:
  *                 type: number
- *                 example: 21900
+ *                 example: 8500
  *               stockKg:
  *                 type: number
  *                 example: 45.5
  *               batchNumber:
  *                 type: string
- *                 example: LOTE-VAC-01
+ *                 example: LOTE-2026-0910
  *               expirationDate:
  *                 type: string
  *                 format: date-time
- *                 example: "2026-09-22T00:00:00.000Z"
+ *                 example: "2026-09-13T00:00:00.000Z"
  *     responses:
  *       201:
  *         description: Producto registrado exitosamente.
  *       400:
- *         description: Datos faltantes o inválidos.
+ *         description: Error en los datos enviados.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Error interno del servidor.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/', ProductsController.getProducts);
 router.post('/', ProductsController.createProduct);
@@ -66,19 +80,23 @@ router.post('/', ProductsController.createProduct);
  *   get:
  *     summary: Obtener productos próximos a vencer
  *     tags: [Products]
- *     description: Retorna la lista de cortes o productos que están próximos a su fecha de caducidad.
+ *     description: Retorna la lista de productos próximos a su fecha de caducidad.
  *     parameters:
  *       - in: query
  *         name: days
  *         schema:
  *           type: integer
  *           default: 3
- *         description: Días de margen para considerar un producto próximo a vencer.
+ *         description: Umbral de días límite antes del vencimiento.
  *     responses:
  *       200:
  *         description: Lista de productos próximos a vencer obtenida con éxito.
  *       500:
  *         description: Error interno del servidor.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/expiring', ProductsController.getExpiring);
 
@@ -95,13 +113,92 @@ router.get('/expiring', ProductsController.getExpiring);
  *         required: true
  *         schema:
  *           type: string
- *         description: ID único del producto (_id).
+ *         description: ID del producto en MongoDB.
  *     responses:
  *       200:
- *         description: Producto encontrado con éxito.
+ *         description: Producto encontrado.
  *       404:
  *         description: Producto no encontrado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Error interno del servidor.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ * 
+ *   put:
+ *     summary: Actualizar datos o stock de un producto
+ *     tags: [Products]
+ *     description: Modifica los campos de precio o stock de un producto existente.
+ *     parameters:
+ *       - in: path
+ *         name: pid
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID del producto a modificar.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               pricePerKg:
+ *                 type: number
+ *                 example: 8900
+ *               stockKg:
+ *                 type: number
+ *                 example: 30.0
+ *     responses:
+ *       200:
+ *         description: Producto actualizado correctamente.
+ *       404:
+ *         description: Producto no encontrado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Error interno del servidor.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ * 
+ *   delete:
+ *     summary: Eliminar un producto del inventario
+ *     tags: [Products]
+ *     description: Elimina lógicamente o físicamente un producto por su ID.
+ *     parameters:
+ *       - in: path
+ *         name: pid
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: ID del producto a eliminar.
+ *     responses:
+ *       200:
+ *         description: Producto eliminado exitosamente.
+ *       404:
+ *         description: Producto no encontrado.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
+ *       500:
+ *         description: Error interno del servidor.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/:pid', ProductsController.getProductById);
+router.put('/:pid', ProductsController.updateProduct);
+router.delete('/:pid', ProductsController.deleteProduct);
 
 export default router;

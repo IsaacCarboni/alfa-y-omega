@@ -1,5 +1,5 @@
 {
-  "name": "plataforma-events",
+  "name": "alfa-y-omega",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
@@ -31,8 +31,8 @@
     "winston-daily-rotate-file": "^5.0.0"
   },
   "devDependencies": {
-    "chai": "^5.1.1",
-    "mocha": "^10.4.0",
+    "chai": "^5.3.3",
+    "mocha": "^10.8.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.0.0"
   }
