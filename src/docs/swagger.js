@@ -9,7 +9,7 @@ const swaggerOptions = {
     definition: {
         openapi: '3.0.1',
         info: {
-            title: 'Documentación de ShipNow API',
+            title: 'Documentación de Alfa y Omega API',
             version: '1.0.0',
             description: 'API RESTful para gestión de stock, eventos y pedidos.',
         },

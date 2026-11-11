@@ -40,4 +40,24 @@ export class ProductsController {
       res.status(500).json({ status: 'error', message: error.message });
     }
   }
-}
+
+  static async updateProduct(req, res) {
+    try {
+      const { pid } = req.params;
+      const updatedProduct = await productService.updateProduct(pid, req.body);
+      res.status(200).json({ status: 'success', payload: updatedProduct });
+    } catch (error) {
+      res.status(404).json({ status: 'error', message: error.message });
+    }
+  }
+
+  static async deleteProduct(req, res) {
+    try {
+      const { pid } = req.params;
+      await productService.deleteProduct(pid);
+      res.status(200).json({ status: 'success', message: 'Producto eliminado exitosamente' });
+    } catch (error) {
+      res.status(404).json({ status: 'error', message: error.message });
+    }
+  }
+} 

@@ -7,7 +7,8 @@ const customLevelsOptions = {
     levels: {
         fatal: 0,
         error: 1,
-        warning: 2,
+        warn: 2,      // 👈 Alias agregado para compatibilidad
+        warning: 2,   // 👈 Nivel original mantenido
         info: 3,
         http: 4,
         debug: 5
@@ -15,6 +16,7 @@ const customLevelsOptions = {
     colors: {
         fatal: 'red',
         error: 'magenta',
+        warn: 'yellow',
         warning: 'yellow',
         info: 'green',
         http: 'blue',
@@ -44,8 +46,8 @@ const transports = [
 const fileRotateTransport = new winston.transports.DailyRotateFile({
     filename: path.join('logs', 'error-%DATE%.log'),
     datePattern: 'YYYY-MM-DD',
-    level: 'error', // Solo captura 'error' y 'fatal' (porque tienen un peso menor o igual en el ranking de niveles)
-    maxFiles: '14d', // Mantiene los logs de los últimos 14 días
+    level: 'error', 
+    maxFiles: '14d', 
     format: winston.format.combine(
         winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
         winston.format.json()

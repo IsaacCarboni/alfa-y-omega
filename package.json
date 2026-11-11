@@ -7,7 +7,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed:products": "node src/seeds/product.seed.js",
-    "test": "mocha test/**/*.test.js --timeout 10000 --exit"
+   "test": "mocha test/mocha.setup.js test/**/*.test.js --timeout 10000 --exit"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",

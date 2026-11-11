@@ -14,7 +14,7 @@ import ticketRoutes from './src/routes/ticket.routes.js';
 import productsRouter from './src/routes/products.router.js';
 import mockRouter from './src/routes/mock.routes.js';
 import errorHandler from './src/middlewares/errors/index.js';
-import logger from './src/utils/logger.js'; // 👈 Importamos Winston
+import logger from './src/utils/logger.js';
 
 dotenv.config();
 
@@ -33,17 +33,47 @@ app.use(cookieParser());
 initializePassport();
 app.use(passport.initialize());
 
-// 4. Documentación OpenAPI con Swagger UI
+// 4. Documentación OpenAPI con Swagger UI (Alfa y Omega)
 const swaggerOptions = {
   definition: {
     openapi: '3.0.1',
     info: {
-      title: 'Documentación de Plataforma Events API',
+      title: 'Documentación de Alfa y Omega API',
       version: '1.0.0',
-      description: 'API RESTful para la gestión integral de eventos, reservas de tickets y módulo de stock.',
+      description: 'API RESTful para gestión de stock, eventos y pedidos.',
+    },
+    servers: [
+      {
+        url: 'http://localhost:8080',
+        description: 'Servidor local de desarrollo',
+      },
+    ],
+    components: {
+      schemas: {
+        ErrorResponse: {
+          type: 'object',
+          properties: {
+            status: {
+              type: 'string',
+              example: 'error',
+              description: 'Estado de la respuesta'
+            },
+            error: {
+              type: 'string',
+              example: 'ValidationError: Campos incompletos o inválidos',
+              description: 'Descripción detallada del error'
+            },
+            statusCode: {
+              type: 'integer',
+              example: 400,
+              description: 'Código de estado HTTP'
+            }
+          }
+        }
+      }
     },
   },
-  apis: ['./src/docs/**/*.yaml', './docs/**/*.yaml'],
+  apis: ['./src/routes/**/*.js'],
 };
 
 const specs = swaggerJSDoc(swaggerOptions);
@@ -55,18 +85,18 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'up', message: 'Servidor activo y operando correctamente.' });
 });
 
-// 5.1 Endpoint de prueba del Logger (Requerimiento Módulo 4)
+// 5.1 Endpoint de prueba del Logger
 app.get('/api/logger-test', (req, res) => {
   logger.debug('Prueba de log nivel: DEBUG');
   logger.http('Prueba de log nivel: HTTP');
   logger.info('Prueba de log nivel: INFO');
-  logger.warning('Prueba de log nivel: WARNING');
+  logger.warn('Prueba de log nivel: WARN');
   logger.error('Prueba de log nivel: ERROR');
   logger.fatal('Prueba de log nivel: FATAL');
 
   res.status(200).json({
     status: 'success',
-    message: '¡Logs generados en todos los niveles correctamente! Revisá la consola y la carpeta logs/.'
+    message: '¡Logs generados en todos los niveles correctamente!'
   });
 });
 
@@ -77,13 +107,13 @@ app.use('/api/products', productsRouter);
 app.use('/api/mocks', mockRouter);
 app.use('/api', ticketRoutes);
 
-// 7. Manejador Fallback 404 (Registrado como warning con Winston)
+// 7. Manejador Fallback 404
 app.use((req, res) => {
-  logger.warning(`Ruta no encontrada (404): ${req.method} ${req.originalUrl}`);
+  logger.warn(`Ruta no encontrada (404): ${req.method} ${req.originalUrl}`);
   res.status(404).json({ status: 'error', message: `Ruta no encontrada: ${req.originalUrl}` });
 });
 
-// 8. Middleware de Errores Centralizado (Siempre al final de los routers)
+// 8. Middleware de Errores Centralizado
 app.use(errorHandler);
 
 export default app;
