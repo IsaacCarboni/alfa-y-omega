@@ -33,7 +33,7 @@ Capa de Servicio (src/services/): Concentra la lógica de negocio pura del domin
 
 Capa de Repositorio (src/repositories/): Abstrae la persistencia y acceso a datos. Es la única capa con conocimiento de Mongoose y MongoDB Atlas.
 
-🏗️ Arquitectura por Capas
+🏗️ Estructura del Proyecto
 El proyecto sigue el patrón de arquitectura desacoplada y el principio de responsabilidad única (SRP):
 
 src/config/: Configuración y validación del entorno (env.config.js, db.config.js, redis.config.js, swagger.js, passport.config.js).
@@ -56,18 +56,12 @@ src/utils/: Helpers de hashing, firma de JWTs, cargador de archivos (uploader) y
 
 test/: Suite robusta de pruebas funcionales (Mocha, Chai, Supertest).
 
-📊 Sistema de Logging y Monitoreo
-El proyecto implementa un logger centralizado utilizando Winston, clasificado por niveles de importancia (fatal, error, warning, info, http, debug).
+📊 Sistema de Logging, Monitoreo y Caché
+Logging profesional: El proyecto implementa un logger centralizado utilizando Winston, clasificado por niveles de importancia (fatal, error, warning, info, http, debug). Los errores críticos se almacenan automáticamente en la carpeta logs/ mediante winston-daily-rotate-file.
 
-Los errores críticos se almacenan automáticamente en la carpeta logs/ mediante winston-daily-rotate-file.
+🔍 Endpoint de prueba: GET /api/logger-test (Valida la emisión de logs en todos los niveles según el entorno).
 
-🔍 Endpoint de Prueba del Logger
-GET /api/logger-test (Valida la emisión de logs en todos los niveles según el entorno).
-
-⚡ Estrategia de Caché y Performance (Redis)
-Las consultas frecuentes de lectura se almacenan en caché en Redis para acelerar los tiempos de respuesta.
-
-Las mutaciones (POST, PUT, DELETE) invalidan automáticamente la caché para garantizar la consistencia de los datos.
+Caché con Redis: Las consultas frecuentes de lectura se almacenan en caché en Redis para acelerar los tiempos de respuesta. Las mutaciones (POST, PUT, DELETE) invalidan automáticamente la caché para garantizar la consistencia de los datos.
 
 ⚙️ Reglas de Negocio Principales
 Gestión de Stock y Trazabilidad: Monitoreo de productos, volumen en kilos/unidades y control de fechas de vencimiento con alertas programadas.
@@ -78,35 +72,34 @@ Borrado Lógico: Las bajas de productos preservan la integridad referencial y el
 
 🛣️ Endpoints Principales
 🔒 Autenticación (/api/sessions)
-POST /api/sessions/register - Registro de usuarios.
+POST /api/sessions/register — Registro de usuarios.
 
-POST /api/sessions/login - Autenticación y generación de sesión / token JWT.
+POST /api/sessions/login — Autenticación y generación de sesión / token JWT.
 
-GET /api/sessions/current - Perfil de sesión activa mediante DTO.
+GET /api/sessions/current — Perfil de sesión activa mediante DTO.
 
 🥩 Inventario y Productos (/api/products)
-GET /api/products - Catálogo completo de productos y cortes con filtros y paginación.
+GET /api/products — Catálogo completo de productos y cortes con filtros y paginación.
 
-GET /api/products/expiring - Reporte de productos próximos a vencer.
+GET /api/products/expiring — Reporte de productos próximos a vencer.
 
-POST /api/products - Registro de nuevos productos con imagen vía Multer.
+POST /api/products — Registro de nuevos productos con imagen vía Multer.
 
-GET /api/products/{pid} - Detalle de un producto por ID.
+GET /api/products/{pid} — Detalle de un producto por ID.
 
-PUT /api/products/{pid} - Actualización de precios o stock.
+PUT /api/products/{pid} — Actualización de precios o stock.
 
-DELETE /api/products/{pid} - Baja de producto del inventario.
+DELETE /api/products/{pid} — Baja de producto del inventario.
 
 🧪 Mocking y Datos de Prueba (/api/mocks)
-GET /api/mocks/users - Generación de usuarios de prueba en memoria (Faker).
+GET /api/mocks/users — Generación de usuarios de prueba en memoria (Faker).
 
-GET /api/mocks/products - Generación de productos de prueba en memoria (Faker).
+GET /api/mocks/products — Generación de productos de prueba en memoria (Faker).
 
-POST /api/mocks/seed - Carga masiva (seeding) de registros en MongoDB.
+POST /api/mocks/seed — Carga masiva (seeding) de registros en MongoDB.
 
 📄 Documentación Interactiva (Swagger)
 Accedé a la documentación interactiva OpenAPI 3.0 con el servidor iniciado:
-
 👉 http://localhost:8080/api/docs
 
 🧪 Testing Automatizado

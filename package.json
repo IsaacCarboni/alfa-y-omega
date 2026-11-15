@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
-  "scripts": {
+ "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed:products": "node src/seeds/product.seed.js",
-   "test": "mocha test/mocha.setup.js test/**/*.test.js --timeout 10000 --exit"
+    "test": "cross-env NODE_ENV=test mocha test/mocha.setup.js test/**/*.test.js --timeout 10000 --exit"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "chai": "^5.3.3",
+    "cross-env": "^10.1.0",
     "mocha": "^10.8.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.0.0"

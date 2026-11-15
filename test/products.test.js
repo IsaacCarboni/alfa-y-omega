@@ -13,6 +13,13 @@ describe('🚀 Test Funcionales - Módulo de Productos & Utilidades (Alfa y Omeg
         }
     });
 
+    // Limpieza preventiva opcional para asegurar idempotencia total ante residuos anteriores
+    beforeEach(async () => {
+        await mongoose.connection.collection('products').deleteMany({
+            name: { $regex: /^Asado Especial Test/ }
+        });
+    });
+
     describe('GET /api/products', () => {
         it('Debería retornar un listado exitoso de productos con la estructura correcta', async () => {
             const response = await request(app).get('/api/products');
@@ -40,33 +47,34 @@ describe('🚀 Test Funcionales - Módulo de Productos & Utilidades (Alfa y Omeg
 
             expect(response.status).to.equal(400);
             expect(response.body).to.have.property('status', 'error');
-            // Validamos de manera flexible que devuelva una propiedad descriptiva del error
             expect(response.body).to.have.any.keys('error', 'message');
         });
-it('Debería crear un producto exitosamente enviando datos válidos', async () => {
+
+        it('Debería crear un producto exitosamente enviando datos válidos', async () => {
             const productoValido = {
                 name: `Asado Especial Test ${Date.now()}`,
-                title: `Asado Especial Test ${Date.now()}`, // Por si acaso tu controlador usa title o name
+                title: `Asado Especial Test ${Date.now()}`,
                 code: `PRD_${Date.now()}`,
                 description: 'Corte de carne seleccionado para test funcional',
                 price: 15500,
-                pricePerKg: 15500, // <--- Requerido por tu esquema
+                pricePerKg: 15500,
                 stock: 20,
                 category: 'Carnes Vacunas',
-                batchNumber: `LOTE_${Date.now()}`, // <--- Requerido por tu esquema
-                expirationDate: new Date(Date.now() + 864000000), // <--- Requerido por tu esquema (fecha futura)
-                status: 'disponible' // <--- Ajustado según el enum de tu modelo (probá 'disponible', 'active' o 'activo' si este te da error)
+                batchNumber: `LOTE_${Date.now()}`,
+                expirationDate: new Date(Date.now() + 864000000),
+                status: 'disponible'
             };
 
             const response = await request(app)
                 .post('/api/products')
                 .send(productoValido);
 
-            if (response.status !== 200 && response.status !== 201) {
+            if (response.status !== 201) {
                 console.log('Error detallado al crear producto:', response.body);
             }
 
-            expect([200, 201]).to.include(response.status);
+            // Aserción endurecida: Exigimos el status exacto 201 Created según la documentación
+            expect(response.status).to.equal(201);
             expect(response.body).to.have.property('status', 'success');
             expect(response.body.payload).to.have.property('_id');
             

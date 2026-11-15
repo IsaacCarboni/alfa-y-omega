@@ -7,7 +7,10 @@ import logger from '../utils/logger.js'; // 👈 Importamos Winston
  */
 const connectDB = async () => {
     try {
-        const mongoUri = process.env.MONGODB_URI;
+        // Seleccionamos la URI dependiendo si estamos en entorno de test o desarrollo/producción
+        let mongoUri = process.env.NODE_ENV === 'test' 
+            ? (process.env.MONGO_URI_TEST || 'mongodb://localhost:27017/alfa_omega_test') 
+            : process.env.MONGODB_URI;
 
         if (!mongoUri || mongoUri.includes('tu_conexion')) {
             throw new Error("Cadena de conexión inválida o no configurada en las variables de entorno (.env).");
@@ -18,10 +21,10 @@ const connectDB = async () => {
             serverSelectionTimeoutMS: 3000, 
         });
         
-        logger.info("Conexión establecida con éxito a la base de datos."); // 👈 Log con Winston
+        logger.info(`Conexión establecida con éxito a la base de datos (${process.env.NODE_ENV === 'test' ? 'TEST' : 'DEV'}).`);
     } catch (error) {
-        logger.fatal(`Error crítico en el módulo de base de datos: ${error.message}`); // 👈 Log fatal
-        logger.warning("Verifique la conectividad de red y la lista blanca de direcciones IP en el panel."); // 👈 Log warning
+        logger.fatal(`Error crítico en el módulo de base de datos: ${error.message}`);
+        logger.warning("Verifique la conectividad de red y la lista blanca de direcciones IP en el panel.");
         
         process.exit(1);
     }
