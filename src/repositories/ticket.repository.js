@@ -14,18 +14,18 @@ export class TicketRepository {
   }
 
   async hasActiveTicket(userId, eventId) {
-    const ticket = await TicketModel.findOne({ 
-      user: userId, 
-      event: eventId, 
-      status: TICKET_STATUS.ACTIVE || 'active' 
+    const ticket = await TicketModel.findOne({
+      user: userId,
+      event: eventId,
+      status: TICKET_STATUS.ACTIVE || 'active',
     }).lean();
     return Boolean(ticket);
   }
 
   async getOccupiedCapacity(eventId) {
-    const activeTickets = await TicketModel.find({ 
-      event: eventId, 
-      status: TICKET_STATUS.ACTIVE || 'active' 
+    const activeTickets = await TicketModel.find({
+      event: eventId,
+      status: TICKET_STATUS.ACTIVE || 'active',
     }).lean();
     return activeTickets.reduce((acc, t) => acc + (t.quantity || 0), 0);
   }
@@ -41,8 +41,19 @@ export class TicketRepository {
   }
 
   async saveTicket(ticketDoc) {
-    const saved = await TicketModel.findByIdAndUpdate(ticketDoc._id, ticketDoc, { new: true }).lean();
+    const saved = await TicketModel.findByIdAndUpdate(ticketDoc._id, ticketDoc, {
+      new: true,
+    }).lean();
     return new TicketDTO(saved);
+  }
+
+  async addReceipt(ticketId, receiptData) {
+    const updated = await TicketModel.findByIdAndUpdate(
+      ticketId,
+      { $push: { receipts: receiptData } },
+      { new: true }
+    ).lean();
+    return updated ? new TicketDTO(updated) : null;
   }
 }
 

@@ -18,6 +18,11 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 logs/
+winston-logs/
+
+# Archivos subidos (Multer uploads) - Exigencia de la pre-entrega
+src/public/uploads/
+uploads/
 
 # Sistema Operativo / IDEs
 .DS_Store

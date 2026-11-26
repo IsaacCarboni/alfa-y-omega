@@ -9,6 +9,7 @@ export class TicketDTO {
     this.status = ticket.status ?? 'active';
     this.createdAt = ticket.createdAt ? new Date(ticket.createdAt).toISOString() : null;
     this.cancelledAt = ticket.cancelledAt ? new Date(ticket.cancelledAt).toISOString() : null;
+    this.receipts = Array.isArray(ticket.receipts) ? ticket.receipts : [];
 
     // Sanitización segura de la relación Usuario
     if (ticket.user && typeof ticket.user === 'object' && 'email' in ticket.user) {

@@ -168,4 +168,42 @@ export class TicketService {
 
     return await ticketRepository.saveTicket(ticketDoc);
   }
+
+  /**
+   * Asocia los metadatos de un comprobante subido a un ticket existente
+   */
+  static async uploadReceipt(ticketId, file, user) {
+    const ticket = await ticketRepository.getTicketById(ticketId);
+    if (!ticket) {
+      CustomError.createError({
+        name: 'NotFoundError',
+        message: 'El ticket solicitado no existe.',
+        code: EErrors.RESOURCE_NOT_FOUND,
+      });
+    }
+
+    const ticketUserId = ticket.user?.id || ticket.user?._id || ticket.user;
+    const currentUserId = user._id?.toString() || user.id?.toString();
+    const isOwner = ticketUserId?.toString() === currentUserId;
+    const isAdmin = user.role === 'admin';
+
+    if (!isOwner && !isAdmin) {
+      CustomError.createError({
+        name: 'ForbiddenError',
+        message: 'No tienes autorización para subir comprobantes a este ticket.',
+        code: EErrors.AUTHORIZATION_ERROR,
+      });
+    }
+
+    const receiptMetadata = {
+      name: file.originalname,
+      reference: file.filename,
+      path: file.path,
+      size: file.size,
+      mimetype: file.mimetype,
+      uploadedAt: new Date(),
+    };
+
+    return await ticketRepository.addReceipt(ticketId, receiptMetadata);
+  }
 }

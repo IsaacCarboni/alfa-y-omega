@@ -1,10 +1,10 @@
 import { TicketService } from '../services/ticket.service.js';
 import { clearEventsCache } from '../utils/cache.util.js';
+import logger from '../utils/logger.js';
 
 export class TicketController {
-
   // 1️⃣ Crear ticket / reserva
-  static async createTicket(req, res) {
+  static async createTicket(req, res, next) {
     try {
       const { eid } = req.params;
       const { quantity = 1 } = req.body;
@@ -12,9 +12,8 @@ export class TicketController {
 
       const newTicket = await TicketService.createTicket(eid, user, quantity);
 
-      // Limpieza preventiva de caché para refrescar el stock actualizado en lecturas
-      clearEventsCache().catch(err => 
-        console.error('⚠️ Error no bloqueante al limpiar el caché:', err.message)
+      clearEventsCache().catch((err) =>
+        logger.error(`Error no bloqueante al limpiar el caché: ${err.message}`)
       );
 
       return res.status(201).json({
@@ -23,23 +22,19 @@ export class TicketController {
         payload: newTicket,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al procesar la inscripción.',
-      });
+      return next(error);
     }
   }
 
   // 2️⃣ Obtener tickets del usuario autenticado
-  static async getMyTickets(req, res) {
+  static async getMyTickets(req, res, next) {
     try {
-      // Extracción segura del ID sin importar la firma del JWT
       const userId = req.user?._id || req.user?.id;
 
       if (!userId) {
-        return res.status(401).json({ 
-          status: 'error', 
-          message: 'Identificador de usuario no válido.' 
+        return res.status(401).json({
+          status: 'error',
+          message: 'Identificador de usuario no válido.',
         });
       }
 
@@ -50,15 +45,12 @@ export class TicketController {
         payload: tickets,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al obtener tus tickets.',
-      });
+      return next(error);
     }
   }
 
   // 3️⃣ Obtener participantes de un evento (Organizador/Admin)
-  static async getEventTickets(req, res) {
+  static async getEventTickets(req, res, next) {
     try {
       const { eid } = req.params;
       const user = req.user;
@@ -70,24 +62,20 @@ export class TicketController {
         payload: tickets,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al obtener los tickets del evento.',
-      });
+      return next(error);
     }
   }
 
   // 4️⃣ Cancelar ticket y liberar cupo
-  static async cancelTicket(req, res) {
+  static async cancelTicket(req, res, next) {
     try {
       const { tid } = req.params;
       const user = req.user;
 
       const cancelledTicket = await TicketService.cancelTicket(tid, user);
 
-      // Al liberar cupo, se desactiva el caché previo para mostrar la disponibilidad real
-      clearEventsCache().catch(err => 
-        console.error('⚠️ Error no bloqueante al limpiar el caché:', err.message)
+      clearEventsCache().catch((err) =>
+        logger.error(`Error no bloqueante al limpiar el caché: ${err.message}`)
       );
 
       return res.status(200).json({
@@ -96,10 +84,35 @@ export class TicketController {
         payload: cancelledTicket,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al cancelar la inscripción.',
+      return next(error);
+    }
+  }
+
+  // 5️⃣ Subir comprobante asociado a un ticket (Módulo 7)
+  static async uploadReceipt(req, res, next) {
+    try {
+      const { tid } = req.params;
+
+      if (!req.file) {
+        logger.warning(`Carga de comprobante sin archivo en ticket ${tid}`);
+        return res.status(400).json({
+          status: 'error',
+          error: 'MissingFileError',
+          message: 'Debés adjuntar un archivo en el campo "receipt".',
+        });
+      }
+
+      const updatedTicket = await TicketService.uploadReceipt(tid, req.file, req.user);
+
+      logger.info(`Comprobante subido (${req.file.filename}) y asociado al ticket ${tid}`);
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Comprobante subido y registrado correctamente.',
+        payload: updatedTicket,
       });
+    } catch (error) {
+      return next(error);
     }
   }
 }

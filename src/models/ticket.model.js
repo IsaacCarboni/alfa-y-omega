@@ -1,5 +1,17 @@
 import { Schema, model } from 'mongoose';
 
+const receiptSchema = new Schema(
+  {
+    name: { type: String, required: true },
+    reference: { type: String, required: true },
+    path: { type: String, required: true },
+    size: { type: Number, required: true },
+    mimetype: { type: String, required: true },
+    uploadedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const ticketSchema = new Schema(
   {
     user: {
@@ -37,6 +49,10 @@ const ticketSchema = new Schema(
     cancelledAt: {
       type: Date,
       default: null,
+    },
+    receipts: {
+      type: [receiptSchema],
+      default: [],
     },
   },
   {

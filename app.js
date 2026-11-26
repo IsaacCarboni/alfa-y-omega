@@ -13,6 +13,7 @@ import sessionRoutes from './src/routes/session.routes.js';
 import ticketRoutes from './src/routes/ticket.routes.js';
 import productsRouter from './src/routes/products.router.js';
 import mockRouter from './src/routes/mock.routes.js';
+import userRoutes from './src/routes/user.routes.js';
 import errorHandler from './src/middlewares/errors/index.js';
 import logger from './src/utils/logger.js';
 
@@ -49,6 +50,14 @@ const swaggerOptions = {
       },
     ],
     components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'Ingresá tu token JWT para probar rutas protegidas',
+        },
+      },
       schemas: {
         ErrorResponse: {
           type: 'object',
@@ -56,21 +65,21 @@ const swaggerOptions = {
             status: {
               type: 'string',
               example: 'error',
-              description: 'Estado de la respuesta'
+              description: 'Estado de la respuesta',
             },
             error: {
               type: 'string',
               example: 'ValidationError: Campos incompletos o inválidos',
-              description: 'Descripción detallada del error'
+              description: 'Descripción detallada del error',
             },
             statusCode: {
               type: 'integer',
               example: 400,
-              description: 'Código de estado HTTP'
-            }
-          }
-        }
-      }
+              description: 'Código de estado HTTP',
+            },
+          },
+        },
+      },
     },
   },
   apis: ['./src/routes/**/*.js'],
@@ -96,13 +105,14 @@ app.get('/api/logger-test', (req, res) => {
 
   res.status(200).json({
     status: 'success',
-    message: '¡Logs generados en todos los niveles correctamente!'
+    message: '¡Logs generados en todos los niveles correctamente!',
   });
 });
 
 // 6. Mapeo de Rutas Principales
 app.use('/api/events', eventRoutes);
 app.use('/api/sessions', sessionRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/products', productsRouter);
 app.use('/api/mocks', mockRouter);
 app.use('/api', ticketRoutes);
