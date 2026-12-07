@@ -1,5 +1,8 @@
 import { TicketService } from '../services/ticket.service.js';
 import { clearEventsCache } from '../utils/cache.util.js';
+import { cleanupFile } from '../utils/uploader.js';
+import CustomError from '../services/errors/CustomError.js';
+import EErrors from '../services/errors/enums.js';
 import logger from '../utils/logger.js';
 
 export class TicketController {
@@ -94,11 +97,11 @@ export class TicketController {
       const { tid } = req.params;
 
       if (!req.file) {
-        logger.warning(`Carga de comprobante sin archivo en ticket ${tid}`);
-        return res.status(400).json({
-          status: 'error',
-          error: 'MissingFileError',
+        logger.warn(`Carga de comprobante sin archivo en ticket ${tid}`);
+        CustomError.createError({
+          name: 'MissingFileError',
           message: 'Debés adjuntar un archivo en el campo "receipt".',
+          code: EErrors.INVALID_TYPES_ERROR,
         });
       }
 
@@ -112,6 +115,7 @@ export class TicketController {
         payload: updatedTicket,
       });
     } catch (error) {
+      await cleanupFile(req.file?.path);
       return next(error);
     }
   }

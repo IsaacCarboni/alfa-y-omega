@@ -45,8 +45,8 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: 'http://localhost:8080',
-        description: 'Servidor local de desarrollo',
+        url: `http://localhost:${process.env.PORT || 8080}`,
+        description: 'Servidor API',
       },
     ],
     components: {
@@ -88,14 +88,31 @@ const swaggerOptions = {
 const specs = swaggerJSDoc(swaggerOptions);
 app.use('/api/docs', swaggerUiExpress.serve, swaggerUiExpress.setup(specs));
 
-// 5. Healthcheck Endpoint
+// 5. Healthcheck Endpoint (sin información sensible)
 app.get('/api/health', (req, res) => {
   logger.http('Healthcheck consultado correctamente');
-  res.status(200).json({ status: 'up', message: 'Servidor activo y operando correctamente.' });
+  res.status(200).json({
+    status: 'ok',
+    environment: process.env.NODE_ENV || 'development',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
 });
 
-// 5.1 Endpoint de prueba del Logger
-app.get('/api/logger-test', (req, res) => {
+// Middleware para restringir endpoints internos de desarrollo/testing en producción
+const blockInProduction = (req, res, next) => {
+  if (process.env.NODE_ENV === 'production') {
+    logger.warn(`Bloqueado acceso a endpoint interno en producción: ${req.originalUrl}`);
+    return res.status(403).json({
+      status: 'error',
+      message: 'Este endpoint está deshabilitado en entorno de producción.',
+    });
+  }
+  return next();
+};
+
+// 5.1 Endpoint de prueba del Logger (solo fuera de producción)
+app.get('/api/logger-test', blockInProduction, (req, res) => {
   logger.debug('Prueba de log nivel: DEBUG');
   logger.http('Prueba de log nivel: HTTP');
   logger.info('Prueba de log nivel: INFO');
@@ -114,7 +131,7 @@ app.use('/api/events', eventRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/products', productsRouter);
-app.use('/api/mocks', mockRouter);
+app.use('/api/mocks', blockInProduction, mockRouter);
 app.use('/api', ticketRoutes);
 
 // 7. Manejador Fallback 404

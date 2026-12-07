@@ -1,8 +1,11 @@
 import request from 'supertest';
+import supertest from 'supertest';
 import { expect } from 'chai';
 import fs from 'fs';
 import path from 'path';
 import app from '../app.js';
+import { UserModel } from '../src/models/user.model.js';
+import { generateToken } from '../src/utils/jwt.js';
 
 /**
  * Usamos `request.agent(app)` para persistir automáticamente la cookie
@@ -53,11 +56,27 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
     if (!userId) {
       userId = loginRes.body?.user?._id || loginRes.body?.user?.id || '';
     }
+
+    // Promocionar el usuario de prueba a admin para validar el 404 de usuario inexistente
+    if (userId) {
+      const adminUser = await UserModel.findByIdAndUpdate(
+        userId,
+        { role: 'admin' },
+        { returnDocument: 'after' }
+      ).lean();
+
+      if (adminUser) {
+        authToken = generateToken(adminUser);
+      }
+    }
   });
 
-  after(() => {
-    // Limpiar archivos temporales al finalizar la suite
+  after(async () => {
+    // Limpiar archivos temporales y usuario de prueba
     fs.rmSync(tempDir, { recursive: true, force: true });
+    if (userId) {
+      await UserModel.findByIdAndDelete(userId);
+    }
   });
 
   /**
@@ -109,13 +128,16 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
     });
 
     it('Debería retornar 404 si el usuario no existe', async () => {
-      const response = await withAuth(
-        agent
-          .post(`/api/users/${fakeUserId}/documents`)
-          .field('documentType', 'dni')
-          .attach('file', validPdfPath)
-      );
+      const reqBuilder = supertest(app)
+        .post(`/api/users/${fakeUserId}/documents`)
+        .field('documentType', 'dni')
+        .attach('file', validPdfPath);
 
+      if (authToken) {
+        reqBuilder.set('Authorization', `Bearer ${authToken}`);
+      }
+
+      const response = await reqBuilder;
       expect(response.status).to.equal(404);
     });
 

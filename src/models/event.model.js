@@ -66,3 +66,4 @@ eventSchema.index({ status: 1, date: 1 });
 eventSchema.plugin(mongoosePaginate);
 
 export const EventModel = model('events', eventSchema);
+export default EventModel;    

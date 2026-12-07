@@ -1,6 +1,7 @@
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import fsPromises from 'fs/promises';
 import EErrors from '../services/errors/enums.js';
 
 const uploadDir = path.join(process.cwd(), 'src/public/uploads');
@@ -67,3 +68,15 @@ export const uploader = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter,
 });
+
+export const cleanupFile = async (filePath) => {
+  if (!filePath) return;
+  try {
+    await fsPromises.unlink(filePath);
+  } catch (err) {
+    // Si el archivo ya no existe o hubo un detalle al borrar, no tapamos el error original
+    if (err.code !== 'ENOENT') {
+      console.error(`No se pudo eliminar el archivo temporal ${filePath}:`, err.message);
+    }
+  }
+};

@@ -1,31 +1,56 @@
-version: '3.8'
-
 services:
-  app:
-    build: .
-    container_name: plataforma-events-app
+  mongodb:
+    image: mongo:7
+    container_name: alfa-y-omega-mongo
     ports:
-      - "8080:8080"
+      - "27017:27017"
     environment:
-      - NODE_ENV=development
-      - PORT=8080
-      - REDIS_URL=redis://redis:6379
-      - MONGO_URI=mongodb+srv://tu_usuario:tu_password@cluster... (pegá tu URI real de Atlas acá)
+      MONGO_INITDB_DATABASE: alfa_y_omega
     volumes:
-      - .:/app
-      - /app/node_modules
-    depends_on:
-      - redis
-    restart: always
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
 
   redis:
-    image: redis:alpine
-    container_name: plataforma-events-redis
+    image: redis:7-alpine
+    container_name: alfa-y-omega-redis
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: alfa-y-omega-api
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      PORT: ${PORT:-8080}
+      NODE_ENV: ${NODE_ENV:-production}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/alfa_y_omega}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
+  mongo_data:
   redis_data:

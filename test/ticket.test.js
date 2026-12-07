@@ -3,6 +3,9 @@ import supertest from 'supertest';
 import fs from 'fs';
 import path from 'path';
 import app from '../app.js';
+import { EventModel } from '../src/models/event.model.js';
+import { TicketModel } from '../src/models/ticket.model.js';
+import { UserModel } from '../src/models/user.model.js';
 
 /**
  * Usamos `supertest.agent(app)` para mantener automáticamente las cookies
@@ -16,7 +19,10 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
   const invalidReceiptPath = path.join(tempDir, 'comprobante-malo.exe');
 
   let authToken = '';
-  const createdTicketId = '';
+  let testUserId = '';
+  let createdEventId = '';
+  let createdTicketId = '';
+  let uploadedReceiptPath = '';
   const fakeId = '650c1f2e8b1d2c3a4b5c6d7e';
 
   before(async () => {
@@ -36,7 +42,11 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
       password: 'Password123!',
     };
 
-    await agent.post('/api/sessions/register').send(testUser);
+    const registerRes = await agent.post('/api/sessions/register').send(testUser);
+    testUserId =
+      registerRes.body?.payload?._id ||
+      registerRes.body?.payload?.id ||
+      '';
 
     const loginRes = await agent.post('/api/sessions/login').send({
       email: testUser.email,
@@ -44,11 +54,50 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
     });
 
     authToken = loginRes.body?.token || loginRes.body?.payload?.token || '';
+
+    if (!testUserId) {
+      const createdUser = await UserModel.findOne({ email: testUser.email }).lean();
+      testUserId = createdUser?._id?.toString() || '';
+    }
+
+    // 3. Crear un evento publicado y un ticket real para probar la carga válida de comprobante
+    if (testUserId) {
+      const testEvent = await EventModel.create({
+        title: `Evento Test Tickets ${Date.now()}`,
+        description: 'Evento generado automáticamente para test funcional de comprobantes.',
+        date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        location: 'Córdoba, Argentina',
+        capacity: 50,
+        price: 1000,
+        category: 'conferencia',
+        status: 'published',
+        organizer: testUserId,
+      });
+
+      createdEventId = testEvent._id.toString();
+
+      const ticketRes = await withAuth(
+        agent.post(`/api/events/${createdEventId}/tickets`).send({ quantity: 1 })
+      );
+
+      createdTicketId =
+        ticketRes.body?.payload?._id ||
+        ticketRes.body?.payload?.id ||
+        '';
+    }
   });
 
-  after(() => {
-    // Limpiar archivos temporales al finalizar la suite
+  after(async () => {
+    // Limpiar archivos temporales y archivo subido en el test
     fs.rmSync(tempDir, { recursive: true, force: true });
+    if (uploadedReceiptPath && fs.existsSync(uploadedReceiptPath)) {
+      fs.unlinkSync(uploadedReceiptPath);
+    }
+
+    // Limpiar datos de prueba en MongoDB
+    if (createdTicketId) await TicketModel.findByIdAndDelete(createdTicketId);
+    if (createdEventId) await EventModel.findByIdAndDelete(createdEventId);
+    if (testUserId) await UserModel.findByIdAndDelete(testUserId);
   });
 
   /**
@@ -109,10 +158,8 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
       expect(response.status).to.equal(404);
     });
 
-    it('Debería subir un comprobante PDF válido (200) y guardar metadatos en receipts', async function () {
-      if (!createdTicketId) {
-        this.skip();
-      }
+    it('Debería subir un comprobante PDF válido (200) y guardar metadatos en receipts', async () => {
+      expect(createdTicketId, 'Se esperaba un ticket creado en el hook before').to.be.a('string').and.not.be.empty;
 
       const response = await withAuth(
         agent
@@ -126,6 +173,9 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
         .to.have.property('receipts')
         .that.is.an('array');
       expect(response.body.payload.receipts.length).to.be.greaterThan(0);
+
+      const lastReceipt = response.body.payload.receipts.at(-1);
+      uploadedReceiptPath = lastReceipt?.path || '';
     });
   });
 });

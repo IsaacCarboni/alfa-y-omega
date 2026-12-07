@@ -1,20 +1,26 @@
-# Imagen base liviana de Node.js
-FROM node:20-alpine
+# Etapa 1: Instalación limpia de dependencias de producción
+FROM node:20-alpine AS builder
 
-# Directorio de trabajo dentro del contenedor
 WORKDIR /app
 
-# Copiamos primero los archivos de dependencias para aprovechar la caché de Docker
 COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Instalamos únicamente dependencias de producción (omitimos devDependencies)
-RUN npm install
+# Etapa 2: Imagen final liviana para ejecución
+FROM node:20-alpine AS runner
 
-# Copiamos todo el código fuente del proyecto
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package*.json ./
 COPY . .
 
-# Exponemos el puerto de Express
+RUN mkdir -p logs src/public/uploads && chown -R node:node /app
+
+USER node
+
 EXPOSE 8080
 
-# Comando directo para ejecutar la app en producción
 CMD ["node", "server.js"]
