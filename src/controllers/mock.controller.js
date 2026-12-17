@@ -1,37 +1,60 @@
 import { mockService } from '../services/mock.service.js';
+import CustomError from '../services/errors/CustomError.js';
+import EErrors from '../services/errors/enums.js';
 
 /**
- * @class MockController
- * @description Controlador para gestionar los endpoints de generación de mocks y seeding.
+ * Parsea y valida la cantidad (`qty`) recibida por query o body.
+ * Si el parámetro viene informado, exige que sea un entero válido mayor a 0.
+ */
+const parsePositiveQty = (rawQty, defaultValue) => {
+  if (rawQty === undefined || rawQty === null || rawQty === '') {
+    return defaultValue;
+  }
+
+  const normalized = String(rawQty).trim();
+  if (!/^-?\d+$/.test(normalized)) {
+    CustomError.createError({
+      name: 'InvalidMockQuantityError',
+      cause: `Valor recibido para qty: [${rawQty}]`,
+      message: 'La cantidad (qty) debe ser un número entero mayor a 0.',
+      code: EErrors.INVALID_TYPES_ERROR,
+    });
+  }
+
+  return Number.parseInt(normalized, 10);
+};
+
+/**
+ * Controlador encargado de exponer los endpoints de mocking y seeding,
+ * delegando la generación y persistencia a `mockService`.
  */
 export class MockController {
-
   /**
-   * Endpoint GET para obtener usuarios simulados sin persistirlos.
-   * Ruta: /api/mocks/users?qty=10
+   * GET /api/mocks/users?qty=10
+   * Genera usuarios simulados en memoria sin guardarlos en la base de datos.
    */
   getMockUsers = async (req, res, next) => {
     try {
-      const qty = parseInt(req.query.qty) || 50; // Por defecto devuelve 50 si no se especifica
+      const qty = parsePositiveQty(req.query.qty, 50);
       const users = mockService.generateUsers(qty);
-      
+
       return res.status(200).json({
         status: 'success',
         count: users.length,
         payload: users,
       });
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 
   /**
-   * Endpoint GET para obtener productos simulados sin persistirlos.
-   * Ruta: /api/mocks/products?qty=10
+   * GET /api/mocks/products?qty=10
+   * Genera productos simulados en memoria sin guardarlos en la base de datos.
    */
   getMockProducts = async (req, res, next) => {
     try {
-      const qty = parseInt(req.query.qty) || 20;
+      const qty = parsePositiveQty(req.query.qty, 20);
       const products = mockService.generateProducts(qty);
 
       return res.status(200).json({
@@ -40,19 +63,21 @@ export class MockController {
         payload: products,
       });
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 
   /**
-   * Endpoint POST para realizar la carga masiva (seeding) en MongoDB.
-   * Ruta: /api/mocks/seed?entity=users&qty=10
+   * POST /api/mocks/seed?entity=users&qty=10
+   * Inserta datos de prueba de forma controlada en MongoDB.
    */
   seedData = async (req, res, next) => {
     try {
-      const { entity = 'users', qty = 10 } = req.body.entity ? req.body : req.query;
-      
-      const result = await mockService.seedDatabase(entity, parseInt(qty));
+      const rawEntity = req.body?.entity ?? req.query?.entity ?? 'users';
+      const rawQty = req.body?.qty ?? req.query?.qty ?? 10;
+      const qty = parsePositiveQty(rawQty, 10);
+
+      const result = await mockService.seedDatabase(rawEntity, qty);
 
       return res.status(201).json({
         status: 'success',
@@ -60,7 +85,7 @@ export class MockController {
         ...result,
       });
     } catch (error) {
-      next(error);
+      return next(error);
     }
   };
 }

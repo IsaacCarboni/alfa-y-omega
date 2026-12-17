@@ -2,19 +2,25 @@ import multer from 'multer';
 import EErrors from '../../services/errors/enums.js';
 import logger from '../../utils/logger.js';
 
+/**
+ * Middleware global y centralizado para el manejo de errores.
+ * Registra los fallos con niveles estándar de Winston y devuelve respuestas JSON uniformes
+ * sin exponer detalles internos sensibles ni stack traces al cliente.
+ */
 export default (error, req, res, next) => {
+  // Evita intentar escribir cabeceras si la respuesta ya fue enviada
   if (res.headersSent) {
     return next(error);
   }
 
-  // 1. Errores de Multer (tamaño, campos, etc.)
+  // 1. Errores provenientes de Multer (tamaño excedido, tipo inválido, campos, etc.)
   if (error instanceof multer.MulterError) {
     const message =
       error.code === 'LIMIT_FILE_SIZE'
         ? 'El archivo excede el tamaño máximo permitido (5 MB).'
         : `Error al subir el archivo: ${error.message}`;
 
-    logger.warning(`[MULTER ERROR] ${error.code}: ${message}`);
+    logger.warn(`[MULTER ERROR] ${error.code}: ${message}`);
 
     return res.status(400).json({
       status: 'error',
@@ -23,34 +29,35 @@ export default (error, req, res, next) => {
     });
   }
 
-  // 2. Registro en Winston según el tipo de error de la app
+  // 2. Registro estructurado según el tipo/código de error de la aplicación
   if (error.code === EErrors.INVALID_TYPES_ERROR) {
-    logger.warning(
+    logger.warn(
       `[VALIDATION WARNING] ${error.name || 'InvalidTypesError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
     );
   } else if (
     error.code === EErrors.AUTHENTICATION_ERROR ||
     error.code === EErrors.AUTHORIZATION_ERROR
   ) {
-    logger.warning(`[SECURITY WARNING] ${error.name || 'AuthError'}: ${error.message}`);
+    logger.warn(`[SECURITY WARNING] ${error.name || 'AuthError'}: ${error.message}`);
   } else if (error.code === EErrors.RESOURCE_NOT_FOUND) {
-    logger.warning(`[NOT FOUND] ${error.name || 'NotFoundError'}: ${error.message}`);
+    logger.warn(`[NOT FOUND] ${error.name || 'NotFoundError'}: ${error.message}`);
   } else if (error.code === EErrors.DATABASE_ERROR) {
-    logger.fatal(`[FATAL DATABASE ERROR] ${error.message}`);
+    logger.error(
+      `[DATABASE ERROR] ${error.name || 'DatabaseError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
+    );
   } else {
     logger.error(
       `[UNHANDLED ERROR] ${error.name || 'UnhandledError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
     );
   }
 
-  // 3. Respuesta HTTP estructurada en JSON
+  // 3. Respuesta HTTP uniforme en formato JSON
   switch (error.code) {
     case EErrors.INVALID_TYPES_ERROR:
       return res.status(400).json({
         status: 'error',
         error: error.name || 'InvalidTypesError',
         message: error.message,
-        cause: error.cause || null,
       });
 
     case EErrors.AUTHENTICATION_ERROR:
@@ -72,6 +79,13 @@ export default (error, req, res, next) => {
         status: 'error',
         error: error.name || 'NotFoundError',
         message: error.message,
+      });
+
+    case EErrors.DATABASE_ERROR:
+      return res.status(500).json({
+        status: 'error',
+        error: error.name || 'DatabaseError',
+        message: 'Error al procesar la operación en la base de datos.',
       });
 
     default:

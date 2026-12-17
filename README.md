@@ -35,6 +35,12 @@ Copiá `.env.example` a `.env` y completá los valores antes de ejecutar:
 - `REDIS_URL` / `REDIS_HOST` / `REDIS_PORT`: Configuración de conexión a Redis.
 - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`: Configuración SMTP para notificaciones por correo.
 
+## Mocking, Seeding y Manejo de Errores
+
+- **Datos simulados en memoria:** `GET /api/mocks/users?qty=10` y `GET /api/mocks/products?qty=20` generan registros ficticios con Faker respetando constantes y modelos sin persistir en MongoDB.
+- **Carga controlada en MongoDB:** `POST /api/mocks/seed?entity=users&qty=10` (o `entity=products`) inserta registros de prueba en la colección correspondiente.
+- **Estructura uniforme de errores:** Todos los errores pasan por el middleware centralizado y responden en JSON con `{ "status": "error", "error": "...", "message": "..." }`. Al enviar cantidades inválidas, cero o negativas (por ejemplo `GET /api/mocks/users?qty=-5` o `qty=abc`) o entidades no soportadas, se devuelve `400` con el error de dominio correspondiente.
+
 ## Instalación y Ejecución Local
 
 1. Instalar dependencias:
@@ -54,17 +60,19 @@ Para ejecutar la suite de pruebas funcionales contra la base de test:
 
 Bash
 npm test
-Documentación Interactiva (Swagger)
+Documentación Interactiva (Swagger) y Criterio en Producción
 Con el servidor encendido, accedé a:
 
-http://localhost:8080/api/docs
+Swagger UI: http://localhost:8080/api/docs
 
-GET /api/health para verificar estado y disponibilidad del servicio.
+Healthcheck: GET /api/health (devuelve estado, entorno, uptime y timestamp sin exponer datos sensibles).
+
+Criterio de endpoints internos en producción: Cuando NODE_ENV=production, los endpoints internos de prueba (/api/mocks y /api/logger-test) quedan bloqueados con respuesta 403 mediante middleware; /api/docs queda disponible para consulta de contrato, mientras que las rutas operativas mantienen autenticación y autorización por roles.
 
 Ejecución con Docker
-Asegurate de tener el archivo .env configurado en la raíz.
+Asegurate de tener el archivo .env configurado en la raíz (puerto por defecto 8080).
 
-Levantar los servicios (mongodb, redis y app):
+Construir y levantar los servicios (mongodb, redis y app):
 
 Bash
 docker compose up --build
@@ -72,8 +80,10 @@ Detener y limpiar contenedores:
 
 Bash
 docker compose down
-Aclaraciones sobre Logs y Uploads
-Logs (logs/): Winston registra eventos y errores por niveles y rota archivos en logs/. La carpeta está excluida en .gitignore y .dockerignore para no subir logs generados al repositorio.
+Aclaraciones sobre Logs, Uploads y Archivos Excluidos
+Archivos excluidos del repositorio: No se versionan node_modules/, .env, .git/, logs/, coverage/ ni archivos temporales (definidos en .gitignore y .dockerignore).
+
+Logs (logs/): Winston registra eventos y errores por niveles y rota archivos diarios. La carpeta está excluida en .gitignore y .dockerignore.
 
 Uploads (src/public/uploads/): Almacena archivos cargados vía Multer (documents y receipts). Los archivos de pruebas locales o temporales no deben versionarse y la carpeta debe mantenerse limpia antes de entregar.
 
