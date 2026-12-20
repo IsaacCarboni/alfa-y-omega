@@ -2,8 +2,7 @@ import { EventService } from '../services/event.service.js';
 import { clearEventsCache } from '../utils/cache.util.js';
 
 export class EventController {
-
-  static async createEvent(req, res) {
+  static async createEvent(req, res, next) {
     try {
       const userId = req.user?._id || req.user?.id;
 
@@ -11,7 +10,7 @@ export class EventController {
       const newEvent = await EventService.createEvent(req.body, userId);
 
       // 2. Limpieza de caché segura (si falla Redis, la API no se cae)
-      clearEventsCache().catch(err => 
+      clearEventsCache().catch((err) =>
         console.error('⚠️ Error no bloqueante al limpiar el caché de Redis:', err.message)
       );
 
@@ -20,14 +19,11 @@ export class EventController {
         payload: newEvent,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error interno al crear el evento.',
-      });
+      return next(error);
     }
   }
 
-  static async getEvents(req, res) {
+  static async getEvents(req, res, next) {
     try {
       const result = await EventService.getEvents(req.query);
 
@@ -42,14 +38,11 @@ export class EventController {
         hasNextPage: result.hasNextPage,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al recuperar los eventos.',
-      });
+      return next(error);
     }
   }
 
-  static async getEventById(req, res) {
+  static async getEventById(req, res, next) {
     try {
       const { id } = req.params;
       const event = await EventService.getEventById(id);
@@ -59,20 +52,17 @@ export class EventController {
         payload: event,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al consultar el evento.',
-      });
+      return next(error);
     }
   }
 
-  static async updateEvent(req, res) {
+  static async updateEvent(req, res, next) {
     try {
       const { id } = req.params;
       const updatedEvent = await EventService.updateEvent(id, req.body, req.user);
 
       // Limpieza de caché no bloqueante
-      clearEventsCache().catch(err => 
+      clearEventsCache().catch((err) =>
         console.error('⚠️ Error no bloqueante al limpiar el caché de Redis:', err.message)
       );
 
@@ -82,14 +72,11 @@ export class EventController {
         payload: updatedEvent,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al actualizar el evento.',
-      });
+      return next(error);
     }
   }
 
-  static async changeStatus(req, res) {
+  static async changeStatus(req, res, next) {
     try {
       const { id } = req.params;
       const { status } = req.body;
@@ -104,7 +91,7 @@ export class EventController {
       const updatedEvent = await EventService.changeStatus(id, status, req.user);
 
       // Limpieza de caché no bloqueante
-      clearEventsCache().catch(err => 
+      clearEventsCache().catch((err) =>
         console.error('⚠️ Error no bloqueante al limpiar el caché de Redis:', err.message)
       );
 
@@ -114,10 +101,7 @@ export class EventController {
         payload: updatedEvent,
       });
     } catch (error) {
-      return res.status(error.statusCode || 500).json({
-        status: 'error',
-        message: error.message || 'Error al cambiar el estado del evento.',
-      });
+      return next(error);
     }
   }
 }

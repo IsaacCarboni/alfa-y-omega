@@ -1,3 +1,5 @@
+// Valida variables de entorno críticas antes de inicializar DB o rutas
+import './src/config/env.config.js';
 import app from './app.js';
 import { connectDB } from './src/config/db.config.js';
 import logger from './src/utils/logger.js';
@@ -19,7 +21,7 @@ const startServer = async () => {
       logger.info(`🚀 Servidor Alfa y Omega escuchando peticiones en el puerto: ${PORT}`);
     });
 
-    // 3. Graceful Shutdown: Apagado limpio del contenedor Docker / proceso local
+    // 3. Graceful Shutdown: apagado limpio del contenedor Docker / proceso local
     const shutdown = (signal) => {
       logger.warn(`⚠️ Recibida señal ${signal}. Cerrando servidor de forma segura...`);
       server.close(() => {
@@ -28,11 +30,10 @@ const startServer = async () => {
       });
     };
 
-    process.on('SIGINT', () => shutdown('SIGINT'));   // Para Ctrl+C en terminal local
-    process.on('SIGTERM', () => shutdown('SIGTERM')); // Para docker stop / docker-compose down
-
+    process.on('SIGINT', () => shutdown('SIGINT'));   // Ctrl+C en terminal local
+    process.on('SIGTERM', () => shutdown('SIGTERM')); // docker stop / docker-compose down
   } catch (error) {
-    logger.fatal(`❌ Error crítico al iniciar el servidor: ${error.message}`);
+    logger.error(`❌ Error crítico al iniciar el servidor: ${error.message}`);
     process.exit(1);
   }
 };

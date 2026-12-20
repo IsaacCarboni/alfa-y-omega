@@ -13,9 +13,9 @@ export class EventRepository {
   }
 
   async updateEvent(id, updateData) {
-    const updated = await EventModel.findByIdAndUpdate(id, updateData, { 
-      new: true, 
-      runValidators: true 
+    const updated = await EventModel.findByIdAndUpdate(id, updateData, {
+      returnDocument: 'after',
+      runValidators: true,
     }).lean();
     return updated ? new EventDTO(updated) : null;
   }
@@ -24,7 +24,7 @@ export class EventRepository {
     const result = await EventModel.paginate(query, { ...options, lean: true });
     return {
       ...result,
-      docs: result.docs.map((doc) => new EventDTO(doc))
+      docs: result.docs.map((doc) => new EventDTO(doc)),
     };
   }
 

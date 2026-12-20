@@ -1,5 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -17,24 +18,25 @@ import userRoutes from './src/routes/user.routes.js';
 import errorHandler from './src/middlewares/errors/index.js';
 import logger from './src/utils/logger.js';
 
+// Carga .env en local (no pisa variables ya inyectadas por Docker/entorno)
 dotenv.config();
 
 const app = express();
 
-// 1. Configuración de Middlewares de Seguridad y Red
+// 1. Middlewares de seguridad y red
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: true, credentials: true }));
 
-// 2. Middlewares globales de parsing
+// 2. Parsing global de peticiones
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// 3. Inicialización de Estrategias de Autenticación
+// 3. Autenticación con Passport
 initializePassport();
 app.use(passport.initialize());
 
-// 4. Documentación OpenAPI con Swagger UI (Alfa y Omega)
+// 4. Documentación OpenAPI / Swagger UI
 const swaggerOptions = {
   definition: {
     openapi: '3.0.1',
@@ -62,21 +64,9 @@ const swaggerOptions = {
         ErrorResponse: {
           type: 'object',
           properties: {
-            status: {
-              type: 'string',
-              example: 'error',
-              description: 'Estado de la respuesta',
-            },
-            error: {
-              type: 'string',
-              example: 'ValidationError: Campos incompletos o inválidos',
-              description: 'Descripción detallada del error',
-            },
-            statusCode: {
-              type: 'integer',
-              example: 400,
-              description: 'Código de estado HTTP',
-            },
+            status: { type: 'string', example: 'error' },
+            error: { type: 'string', example: 'ValidationError: Campos incompletos o inválidos' },
+            statusCode: { type: 'integer', example: 400 },
           },
         },
       },
@@ -88,18 +78,32 @@ const swaggerOptions = {
 const specs = swaggerJSDoc(swaggerOptions);
 app.use('/api/docs', swaggerUiExpress.serve, swaggerUiExpress.setup(specs));
 
-// 5. Healthcheck Endpoint (sin información sensible)
+// 5. Healthcheck con verificación real de MongoDB (503 si no está disponible)
 app.get('/api/health', (req, res) => {
-  logger.http('Healthcheck consultado correctamente');
-  res.status(200).json({
-    status: 'ok',
+  // readyState: 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
+  const mongoReadyState = mongoose.connection.readyState;
+  const isMongoHealthy = mongoReadyState === 1;
+
+  const payload = {
+    status: isMongoHealthy ? 'ok' : 'degraded',
     environment: process.env.NODE_ENV || 'development',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
-  });
+    services: {
+      mongodb: isMongoHealthy ? 'up' : 'down',
+    },
+  };
+
+  if (!isMongoHealthy) {
+    logger.warn(`Healthcheck degradado (503) - MongoDB readyState: ${mongoReadyState}`);
+    return res.status(503).json(payload);
+  }
+
+  logger.http('Healthcheck consultado correctamente');
+  return res.status(200).json(payload);
 });
 
-// Middleware para restringir endpoints internos de desarrollo/testing en producción
+// Middleware para bloquear endpoints internos de desarrollo/testing en producción
 const blockInProduction = (req, res, next) => {
   if (process.env.NODE_ENV === 'production') {
     logger.warn(`Bloqueado acceso a endpoint interno en producción: ${req.originalUrl}`);
@@ -111,7 +115,7 @@ const blockInProduction = (req, res, next) => {
   return next();
 };
 
-// 5.1 Endpoint de prueba del Logger (solo fuera de producción)
+// 5.1 Endpoint de prueba del Logger (deshabilitado en producción)
 app.get('/api/logger-test', blockInProduction, (req, res) => {
   logger.debug('Prueba de log nivel: DEBUG');
   logger.http('Prueba de log nivel: HTTP');
@@ -126,7 +130,7 @@ app.get('/api/logger-test', blockInProduction, (req, res) => {
   });
 });
 
-// 6. Mapeo de Rutas Principales
+// 6. Rutas principales
 app.use('/api/events', eventRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/users', userRoutes);
@@ -134,13 +138,13 @@ app.use('/api/products', productsRouter);
 app.use('/api/mocks', blockInProduction, mockRouter);
 app.use('/api', ticketRoutes);
 
-// 7. Manejador Fallback 404
+// 7. Fallback 404
 app.use((req, res) => {
   logger.warn(`Ruta no encontrada (404): ${req.method} ${req.originalUrl}`);
   res.status(404).json({ status: 'error', message: `Ruta no encontrada: ${req.originalUrl}` });
 });
 
-// 8. Middleware de Errores Centralizado
+// 8. Middleware global de errores
 app.use(errorHandler);
 
 export default app;

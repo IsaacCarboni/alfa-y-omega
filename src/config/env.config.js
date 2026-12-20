@@ -1,14 +1,16 @@
 import dotenv from 'dotenv';
 import logger from '../utils/logger.js';
 
+// Carga las variables desde .env en entornos locales (en Docker entran por entorno)
 dotenv.config();
 
 const requiredEnvVars = ['PORT', 'MONGODB_URI', 'NODE_ENV', 'JWT_SECRET'];
 
+// Falla rápido al arrancar si falta alguna variable crítica
 for (const envVar of requiredEnvVars) {
-  if (!process.env[envVar]) {
-    logger.fatal(`[ERROR CRÍTICO] Falta la variable de entorno obligatoria: [${envVar}]`);
-    logger.error('Por favor, definila en tu archivo .env antes de iniciar la aplicación.');
+  if (!process.env[envVar] || !String(process.env[envVar]).trim()) {
+    logger.error(`[ERROR CRÍTICO] Falta la variable de entorno obligatoria: [${envVar}]`);
+    logger.warn('Definila en tu archivo .env o en las variables del contenedor antes de iniciar.');
     process.exit(1);
   }
 }
@@ -16,6 +18,7 @@ for (const envVar of requiredEnvVars) {
 export const config = Object.freeze({
   port: Number(process.env.PORT) || 8080,
   mongoUri: process.env.MONGODB_URI,
+  mongoUriTest: process.env.MONGO_URI_TEST || '',
   nodeEnv: process.env.NODE_ENV || 'development',
   logLevel: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
   jwtSecret: process.env.JWT_SECRET,

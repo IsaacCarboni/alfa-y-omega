@@ -22,10 +22,12 @@ export class ProductRepository {
     const limitDate = new Date();
     limitDate.setDate(now.getDate() + days);
 
-    return await productModel.find({
-      expirationDate: { $gte: now, $lte: limitDate },
-      status: 'por_vencer',
-    }).lean();
+    return await productModel
+      .find({
+        expirationDate: { $gte: now, $lte: limitDate },
+        status: 'por_vencer',
+      })
+      .lean();
   }
 
   async delete(id) {

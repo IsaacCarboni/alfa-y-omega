@@ -42,7 +42,7 @@ export class TicketRepository {
 
   async saveTicket(ticketDoc) {
     const saved = await TicketModel.findByIdAndUpdate(ticketDoc._id, ticketDoc, {
-      new: true,
+      returnDocument: 'after',
     }).lean();
     return new TicketDTO(saved);
   }
@@ -51,7 +51,7 @@ export class TicketRepository {
     const updated = await TicketModel.findByIdAndUpdate(
       ticketId,
       { $push: { receipts: receiptData } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     return updated ? new TicketDTO(updated) : null;
   }

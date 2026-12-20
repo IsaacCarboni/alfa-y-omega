@@ -1,4 +1,5 @@
 import multer from 'multer';
+import mongoose from 'mongoose';
 import EErrors from '../../services/errors/enums.js';
 import logger from '../../utils/logger.js';
 
@@ -29,10 +30,22 @@ export default (error, req, res, next) => {
     });
   }
 
-  // 2. Registro estructurado según el tipo/código de error de la aplicación
+  // 2. ID de MongoDB mal formado (evita que un CastError termine en 500)
+  if (error instanceof mongoose.Error.CastError && error.kind === 'ObjectId') {
+    logger.warn(`[INVALID OBJECT ID] ${error.path}: ${error.value}`);
+    return res.status(400).json({
+      status: 'error',
+      error: 'InvalidIdError',
+      message: 'El identificador proporcionado no tiene un formato válido.',
+    });
+  }
+
+  // 3. Registro estructurado según el tipo/código de error de la aplicación
+  const causeDetail = error.cause ? JSON.stringify(error.cause) : 'N/A';
+
   if (error.code === EErrors.INVALID_TYPES_ERROR) {
     logger.warn(
-      `[VALIDATION WARNING] ${error.name || 'InvalidTypesError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
+      `[VALIDATION WARNING] ${error.name || 'InvalidTypesError'}: ${error.message} | Causa: ${causeDetail}`
     );
   } else if (
     error.code === EErrors.AUTHENTICATION_ERROR ||
@@ -43,15 +56,15 @@ export default (error, req, res, next) => {
     logger.warn(`[NOT FOUND] ${error.name || 'NotFoundError'}: ${error.message}`);
   } else if (error.code === EErrors.DATABASE_ERROR) {
     logger.error(
-      `[DATABASE ERROR] ${error.name || 'DatabaseError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
+      `[DATABASE ERROR] ${error.name || 'DatabaseError'}: ${error.message} | Causa: ${causeDetail}`
     );
   } else {
     logger.error(
-      `[UNHANDLED ERROR] ${error.name || 'UnhandledError'}: ${error.message} | Causa: ${error.cause || 'N/A'}`
+      `[UNHANDLED ERROR] ${error.name || 'UnhandledError'}: ${error.message} | Causa: ${causeDetail}`
     );
   }
 
-  // 3. Respuesta HTTP uniforme en formato JSON
+  // 4. Respuesta HTTP uniforme en formato JSON
   switch (error.code) {
     case EErrors.INVALID_TYPES_ERROR:
       return res.status(400).json({

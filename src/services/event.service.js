@@ -1,12 +1,25 @@
+import mongoose from 'mongoose';
 import { EventRepository } from '../repositories/event.repository.js';
 import CustomError from './errors/CustomError.js';
 import EErrors from './errors/enums.js';
 
 const eventRepository = new EventRepository();
+const MAX_PAGE_LIMIT = 100;
+
+const assertValidObjectId = (id) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    CustomError.createError({
+      name: 'InvalidIdError',
+      message: 'El ID del evento no es válido.',
+      code: EErrors.INVALID_TYPES_ERROR,
+    });
+  }
+};
+
 export class EventService {
   static async createEvent(eventData, userId) {
     const eventDate = new Date(eventData.date);
-    
+
     if (isNaN(eventDate.getTime())) {
       CustomError.createError({
         name: 'InvalidDateError',
@@ -46,9 +59,15 @@ export class EventService {
       if (dateTo) filter.date.$lte = new Date(dateTo);
     }
 
+    const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const safeLimit = Math.min(
+      MAX_PAGE_LIMIT,
+      Math.max(1, Number.parseInt(limit, 10) || 10)
+    );
+
     const options = {
-      page: parseInt(page, 10),
-      limit: parseInt(limit, 10),
+      page: safePage,
+      limit: safeLimit,
       sort: sort ? { [sort.replace('-', '')]: sort.startsWith('-') ? -1 : 1 } : { date: 1 },
       populate: { path: 'organizer', select: 'first_name last_name email role' },
       lean: true,
@@ -68,6 +87,8 @@ export class EventService {
   }
 
   static async getEventById(id) {
+    assertValidObjectId(id);
+
     const event = await eventRepository.getEventById(id);
     if (!event) {
       CustomError.createError({
@@ -80,6 +101,8 @@ export class EventService {
   }
 
   static async updateEvent(id, updateData, user) {
+    assertValidObjectId(id);
+
     const event = await eventRepository.getEventById(id);
     if (!event) {
       CustomError.createError({
@@ -126,6 +149,8 @@ export class EventService {
   }
 
   static async changeStatus(id, newStatus, user) {
+    assertValidObjectId(id);
+
     const validStatuses = ['draft', 'published', 'cancelled', 'finished'];
     if (!validStatuses.includes(newStatus)) {
       CustomError.createError({

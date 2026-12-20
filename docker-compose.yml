@@ -21,6 +21,7 @@ services:
     container_name: alfa-y-omega-redis
     ports:
       - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
     volumes:
       - redis_data:/data
     healthcheck:
@@ -41,9 +42,11 @@ services:
       - .env
     environment:
       PORT: ${PORT:-8080}
-      NODE_ENV: ${NODE_ENV:-production}
-      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/alfa_y_omega}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongodb:27017/alfa_y_omega
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
     depends_on:
       mongodb:
         condition: service_healthy

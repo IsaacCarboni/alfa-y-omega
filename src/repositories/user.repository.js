@@ -46,7 +46,7 @@ export const userRepository = {
   update: async (id, updateData) => {
     try {
       return await UserModel.findByIdAndUpdate(id, updateData, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       }).lean();
     } catch (error) {

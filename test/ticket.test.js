@@ -7,10 +7,6 @@ import { EventModel } from '../src/models/event.model.js';
 import { TicketModel } from '../src/models/ticket.model.js';
 import { UserModel } from '../src/models/user.model.js';
 
-/**
- * Usamos `supertest.agent(app)` para mantener automáticamente las cookies
- * (como `currentUser`) entre el login y las peticiones protegidas.
- */
 const agent = supertest.agent(app);
 
 describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
@@ -26,15 +22,10 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
   const fakeId = '650c1f2e8b1d2c3a4b5c6d7e';
 
   before(async () => {
-    // 1. Crear carpeta y archivos temporales para probar uploads multipart
     fs.mkdirSync(tempDir, { recursive: true });
-    fs.writeFileSync(
-      validReceiptPath,
-      '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'
-    );
+    fs.writeFileSync(validReceiptPath, '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
     fs.writeFileSync(invalidReceiptPath, 'archivo-no-valido');
 
-    // 2. Registrar e iniciar sesión con un usuario de prueba único
     const testUser = {
       first_name: 'Tester',
       last_name: 'Tickets',
@@ -43,10 +34,7 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
     };
 
     const registerRes = await agent.post('/api/sessions/register').send(testUser);
-    testUserId =
-      registerRes.body?.payload?._id ||
-      registerRes.body?.payload?.id ||
-      '';
+    testUserId = registerRes.body?.payload?._id || registerRes.body?.payload?.id || '';
 
     const loginRes = await agent.post('/api/sessions/login').send({
       email: testUser.email,
@@ -60,7 +48,6 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
       testUserId = createdUser?._id?.toString() || '';
     }
 
-    // 3. Crear un evento publicado y un ticket real para probar la carga válida de comprobante
     if (testUserId) {
       const testEvent = await EventModel.create({
         title: `Evento Test Tickets ${Date.now()}`,
@@ -80,30 +67,21 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
         agent.post(`/api/events/${createdEventId}/tickets`).send({ quantity: 1 })
       );
 
-      createdTicketId =
-        ticketRes.body?.payload?._id ||
-        ticketRes.body?.payload?.id ||
-        '';
+      createdTicketId = ticketRes.body?.payload?._id || ticketRes.body?.payload?.id || '';
     }
   });
 
   after(async () => {
-    // Limpiar archivos temporales y archivo subido en el test
     fs.rmSync(tempDir, { recursive: true, force: true });
     if (uploadedReceiptPath && fs.existsSync(uploadedReceiptPath)) {
       fs.unlinkSync(uploadedReceiptPath);
     }
 
-    // Limpiar datos de prueba en MongoDB
     if (createdTicketId) await TicketModel.findByIdAndDelete(createdTicketId);
     if (createdEventId) await EventModel.findByIdAndDelete(createdEventId);
     if (testUserId) await UserModel.findByIdAndDelete(testUserId);
   });
 
-  /**
-   * Helper para adjuntar autenticación por cookie (via `agent`)
-   * y por header Bearer si el endpoint de login también retorna token.
-   */
   const withAuth = (reqBuilder) => {
     if (authToken) {
       reqBuilder.set('Authorization', `Bearer ${authToken}`);
@@ -112,7 +90,6 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
   };
 
   it('GET /api/tickets/my-tickets - Debería retornar 401 si no se envía token', async () => {
-    // Cliente sin sesión ni cookie para verificar rechazo de acceso no autenticado
     const response = await supertest(app).get('/api/tickets/my-tickets');
     expect(response.status).to.equal(401);
   });
@@ -139,9 +116,7 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
       const targetTicketId = createdTicketId || fakeId;
 
       const response = await withAuth(
-        agent
-          .post(`/api/tickets/${targetTicketId}/receipt`)
-          .attach('receipt', invalidReceiptPath)
+        agent.post(`/api/tickets/${targetTicketId}/receipt`).attach('receipt', invalidReceiptPath)
       );
 
       expect(response.status).to.equal(400);
@@ -150,28 +125,24 @@ describe('=== Suite de Pruebas: Módulo de Tickets (/api/tickets) ===', () => {
 
     it('Debería retornar 404 si el ticket no existe', async () => {
       const response = await withAuth(
-        agent
-          .post(`/api/tickets/${fakeId}/receipt`)
-          .attach('receipt', validReceiptPath)
+        agent.post(`/api/tickets/${fakeId}/receipt`).attach('receipt', validReceiptPath)
       );
 
       expect(response.status).to.equal(404);
     });
 
     it('Debería subir un comprobante PDF válido (200) y guardar metadatos en receipts', async () => {
-      expect(createdTicketId, 'Se esperaba un ticket creado en el hook before').to.be.a('string').and.not.be.empty;
+      expect(createdTicketId, 'Se esperaba un ticket creado en el hook before')
+        .to.be.a('string')
+        .and.not.be.empty;
 
       const response = await withAuth(
-        agent
-          .post(`/api/tickets/${createdTicketId}/receipt`)
-          .attach('receipt', validReceiptPath)
+        agent.post(`/api/tickets/${createdTicketId}/receipt`).attach('receipt', validReceiptPath)
       );
 
       expect(response.status).to.equal(200);
       expect(response.body).to.have.property('status', 'success');
-      expect(response.body.payload)
-        .to.have.property('receipts')
-        .that.is.an('array');
+      expect(response.body.payload).to.have.property('receipts').that.is.an('array');
       expect(response.body.payload.receipts.length).to.be.greaterThan(0);
 
       const lastReceipt = response.body.payload.receipts.at(-1);

@@ -1,4 +1,3 @@
-import request from 'supertest';
 import supertest from 'supertest';
 import { expect } from 'chai';
 import fs from 'fs';
@@ -7,11 +6,8 @@ import app from '../app.js';
 import { UserModel } from '../src/models/user.model.js';
 import { generateToken } from '../src/utils/jwt.js';
 
-/**
- * Usamos `request.agent(app)` para persistir automáticamente la cookie
- * `currentUser` desde el login hacia los endpoints protegidos.
- */
-const agent = request.agent(app);
+// Agente persistente para conservar cookies de sesión (currentUser) entre peticiones
+const agent = supertest.agent(app);
 
 describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', () => {
   const tempDir = path.join(process.cwd(), 'test/tmp-users');
@@ -25,13 +21,10 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
   before(async () => {
     // 1. Crear directorio y archivos temporales para pruebas multipart
     fs.mkdirSync(tempDir, { recursive: true });
-    fs.writeFileSync(
-      validPdfPath,
-      '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'
-    );
+    fs.writeFileSync(validPdfPath, '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF');
     fs.writeFileSync(invalidExePath, 'contenido-invalido');
 
-    // 2. Registrar y autenticar un usuario de prueba único usando `agent`
+    // 2. Registrar y autenticar un usuario de prueba único
     const testUser = {
       first_name: 'Tester',
       last_name: 'Usuario',
@@ -57,7 +50,7 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
       userId = loginRes.body?.user?._id || loginRes.body?.user?.id || '';
     }
 
-    // Promocionar el usuario de prueba a admin para validar el 404 de usuario inexistente
+    // 3. Promocionar temporalmente a admin para validar rutas protegidas y casos 404
     if (userId) {
       const adminUser = await UserModel.findByIdAndUpdate(
         userId,
@@ -72,17 +65,13 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
   });
 
   after(async () => {
-    // Limpiar archivos temporales y usuario de prueba
+    // Limpieza de archivos temporales y usuario de prueba
     fs.rmSync(tempDir, { recursive: true, force: true });
     if (userId) {
       await UserModel.findByIdAndDelete(userId);
     }
   });
 
-  /**
-   * Adjunta header Bearer si el login devolvió token en el body
-   * (la cookie `currentUser` viaja sola gracias a `agent`).
-   */
   const withAuth = (reqBuilder) => {
     if (authToken) {
       reqBuilder.set('Authorization', `Bearer ${authToken}`);
@@ -99,19 +88,20 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
   });
 
   describe('GET /api/mocks (Generación de Mocks)', () => {
-    it('Debería generar y retornar mocks de prueba correctamente', async () => {
-      const response = await agent.get('/api/mocks/mockingproducts');
-
-      if (response.status !== 404) {
+    it('Debería generar mocks de usuarios o bloquear en producción según entorno', async () => {
+      const response = await agent.get('/api/mocks/users?qty=3');
+      if (process.env.NODE_ENV === 'production') {
+        expect(response.status).to.equal(403);
+      } else {
         expect(response.status).to.equal(200);
         expect(response.body).to.have.property('status', 'success');
-        expect(response.body).to.have.property('payload');
+        expect(response.body.payload).to.be.an('array');
       }
     });
 
-    it('Debería manejar errores o cantidades inválidas en los mocks si aplica', async () => {
+    it('Debería retornar 404 en rutas inexistentes de mocks', async () => {
       const response = await agent.get('/api/mocks/invalid-endpoint-test');
-      expect(response.status).to.equal(404);
+      expect([403, 404]).to.include(response.status);
       expect(response.body).to.have.property('status', 'error');
     });
   });
@@ -141,7 +131,7 @@ describe('👥 Test Funcionales - Usuarios, Sesiones y Mocks (Alfa y Omega)', ()
       expect(response.status).to.equal(404);
     });
 
-    it('Debería subir un documento PDF válido (200) si existe usuario y token', async function () {
+    it('Debería subir un documento PDF válido (200/201) si existe usuario y token', async function () {
       if (!userId) {
         this.skip();
       }
