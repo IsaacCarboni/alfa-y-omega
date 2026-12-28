@@ -37,16 +37,25 @@ Copiá `.env.example` a `.env` y completá los valores antes de iniciar:
 
 ## Mocking, seeding y manejo de errores
 
-- **Datos simulados en memoria:** `GET /api/mocks/users?qty=10` y `GET /api/mocks/products?qty=20` generan registros ficticios con Faker respetando modelos y constantes sin persistir en MongoDB.
-- **Carga controlada en MongoDB:** `POST /api/mocks/seed?entity=users&qty=10` (o `entity=products`) inserta datos de prueba en la colección correspondiente.
-- **Contrato uniforme de errores:** El middleware centralizado normaliza las respuestas en formato `{ "status": "error", "error": "...", "message": "..." }`. Cantidades inválidas, cero o negativas (por ejemplo, `GET /api/mocks/users?qty=-5` o `qty=abc`) o entidades no soportadas devuelven `400` con el error de dominio correspondiente.
+- **Datos simulados en memoria:** `GET /api/mocks/users?qty=10`, `GET /api/mocks/products?qty=20`, `GET /api/mocks/events?qty=10` y `GET /api/mocks/tickets?qty=10` generan registros ficticios con Faker respetando modelos y constantes sin persistir en MongoDB.
+- **Carga controlada en MongoDB:** `POST /api/mocks/seed?entity=users&qty=10` (acepta `users`, `products`, `events` y `tickets`, con tope `qty` de `1` a `100` y relaciones reales entre organizador, usuario y evento) inserta datos de prueba en la colección correspondiente.
+- **Ejemplo de seeding (`POST /api/mocks/seed?entity=products&qty=2`):**
 
-## Instalación y ejecución local
+  ```json
+  {
+    "status": "success",
+    "message": "Seeding completado exitosamente en la colección [products]",
+    "success": true,
+    "inserted": 2,
+    "collection": "products"
+  }
+Contrato uniforme de errores: El middleware centralizado normaliza las respuestas en formato { "status": "error", "error": "...", "message": "..." }. Cantidades inválidas, cero, negativas, fuera de tope (> 100) o entidades no soportadas devuelven 400 con el error de dominio correspondiente.
 
-1. Instalar dependencias:
+Instalación y ejecución local
+Instalar dependencias:
 
-   ```bash
-   npm install
+Bash
+npm install
 Crear .env a partir de .env.example y completar las variables requeridas.
 
 Iniciar el servidor:
@@ -67,7 +76,7 @@ Swagger UI: http://localhost:8080/api/docs
 
 Healthcheck: GET /api/health (informa estado, entorno, uptime, timestamp y estado de dependencias sin exponer datos sensibles).
 
-EndPoints internos en producción: Cuando NODE_ENV=production, las rutas /api/mocks y /api/logger-test quedan bloqueadas con 403 mediante middleware; /api/docs permanece accesible para consulta de contrato, y las rutas operativas mantienen autenticación y RBAC.
+Endpoints internos en producción: Cuando NODE_ENV=production, las rutas /api/mocks y /api/logger-test quedan bloqueadas con 403 mediante middleware; /api/docs permanece accesible para consulta de contrato, y las rutas operativas mantienen autenticación y RBAC.
 
 Ejecución con Docker
 Verificá que .env esté configurado en la raíz (puerto por defecto 8080):
@@ -88,6 +97,9 @@ Logs (logs/): Winston registra eventos y errores por nivel con rotación diaria;
 
 Uploads (src/public/uploads/): Almacena archivos gestionados por Multer (documents y receipts). Antes de cada entrega debe mantenerse libre de archivos residuales de prueba.
 
+Frontend (Dashboard)
+Incluye un panel en React + Vite (http://localhost:5173) conectado mediante cookies HTTP-Only para iniciar sesión, consultar el inventario y cargar cortes/lotes.
+
 Endpoints principales
 Health: GET /api/health
 
@@ -101,7 +113,7 @@ Eventos: GET /api/events, GET /api/events/:id, POST /api/events, PUT /api/events
 
 Tickets: POST /api/events/:eid/tickets, GET /api/tickets/my-tickets, GET /api/events/:eid/tickets, PATCH /api/tickets/:tid/cancel, POST /api/tickets/:tid/receipt
 
-Mocks y utilidades: GET /api/mocks/users, GET /api/mocks/products, POST /api/mocks/seed, GET /api/logger-test
+Mocks y utilidades: GET /api/mocks/users, GET /api/mocks/products, GET /api/mocks/events, GET /api/mocks/tickets, POST /api/mocks/seed, GET /api/logger-test
 
 Autor
 Isaac Carboni

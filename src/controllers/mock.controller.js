@@ -68,6 +68,44 @@ export class MockController {
   };
 
   /**
+   * GET /api/mocks/events?qty=10
+   * Genera eventos simulados en memoria sin guardarlos en la base de datos.
+   */
+  getMockEvents = async (req, res, next) => {
+    try {
+      const qty = parsePositiveQty(req.query.qty, 10);
+      const events = mockService.generateEvents(qty);
+
+      return res.status(200).json({
+        status: 'success',
+        count: events.length,
+        payload: events,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  /**
+   * GET /api/mocks/tickets?qty=10
+   * Genera tickets simulados en memoria sin guardarlos en la base de datos.
+   */
+  getMockTickets = async (req, res, next) => {
+    try {
+      const qty = parsePositiveQty(req.query.qty, 10);
+      const tickets = mockService.generateTickets(qty);
+
+      return res.status(200).json({
+        status: 'success',
+        count: tickets.length,
+        payload: tickets,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  /**
    * POST /api/mocks/seed?entity=users&qty=10
    * Inserta datos de prueba de forma controlada en MongoDB.
    */

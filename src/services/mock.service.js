@@ -4,97 +4,144 @@ import { userRepository } from '../repositories/user.repository.js';
 import { eventRepository } from '../repositories/event.repository.js';
 import { ticketRepository } from '../repositories/ticket.repository.js';
 import { productRepository } from '../repositories/product.repository.js';
-import { ROLES, TICKET_STATUS } from '../constants/index.js';
+import { ROLES, PRODUCT_STATUS, EVENT_STATUS, TICKET_STATUS } from '../constants/index.js';
 
-// Importaciones del sistema centralizado de errores del Módulo 3
 import CustomError from './errors/CustomError.js';
 import EErrors from './errors/enums.js';
 
-/**
- * @class MockService
- * @description Capa de negocio encargada de generar datos simulados mediante Faker
- * y gestionar la inserción controlada en la base de datos (seeding) con validaciones de errores.
- */
+const MAX_MOCK_QTY = 100;
+
 export class MockService {
-  
   /**
-   * Genera una lista de usuarios simulados en memoria con validación de cantidad.
-   * @param {number} count - Cantidad de usuarios a generar.
-   * @returns {Array<Object>} Array de objetos de usuario simulados.
+   * Valida que qty sea un entero positivo dentro del tope permitido.
    */
-  generateUsers(count = 50) {
-    const parsedCount = parseInt(count);
-    
-    // Validación estricta con CustomError si pasan datos erróneos
-    if (isNaN(parsedCount) || parsedCount <= 0) {
+  _validateQty(count, entityLabel) {
+    const parsedCount = Number.parseInt(count, 10);
+
+    if (Number.isNaN(parsedCount) || parsedCount <= 0 || parsedCount > MAX_MOCK_QTY) {
       CustomError.createError({
         name: 'InvalidMockQuantityError',
-        cause: `Se recibió un valor de cantidad inválido: [${count}]`,
-        message: 'La cantidad (qty) para generar usuarios debe ser un número entero mayor a 0.',
+        cause: `Se recibió un valor de cantidad inválido: [${count}] (máximo permitido: ${MAX_MOCK_QTY})`,
+        message: `La cantidad (qty) para generar ${entityLabel} debe ser un número entero entre 1 y ${MAX_MOCK_QTY}.`,
         code: EErrors.INVALID_TYPES_ERROR,
       });
     }
 
+    return parsedCount;
+  }
+
+  generateUsers(count = 50) {
+    const parsedCount = this._validateQty(count, 'usuarios');
     const users = [];
-    const rolesArray = Object.values(ROLES); // Extrae roles válidos de las constantes del sistema
+    const rolesArray = Object.values(ROLES);
+    const defaultPasswordHash = bcrypt.hashSync('coder123', 10);
 
     for (let i = 0; i < parsedCount; i++) {
       users.push({
         first_name: faker.person.firstName(),
         last_name: faker.person.lastName(),
-        email: faker.internet.email(),
-        age: faker.number.int({ min: 18, max: 65 }),
-        password: bcrypt.hashSync('coder123', 10), // Contraseña hasheada por defecto para pruebas
+        email: faker.internet.email().toLowerCase(),
+        password: defaultPasswordHash,
         role: faker.helpers.arrayElement(rolesArray),
-        cart: null,
+        documents: [],
       });
     }
     return users;
   }
 
-  /**
-   * Genera una lista de productos/cortes de carne simulados en memoria con validación de cantidad.
-   * @param {number} count - Cantidad de productos a generar.
-   * @returns {Array<Object>} Array de objetos de productos simulados.
-   */
   generateProducts(count = 20) {
-    const parsedCount = parseInt(count);
-
-    if (isNaN(parsedCount) || parsedCount <= 0) {
-      CustomError.createError({
-        name: 'InvalidMockQuantityError',
-        cause: `Se recibió un valor de cantidad inválido: [${count}]`,
-        message: 'La cantidad (qty) para generar productos debe ser un número entero mayor a 0.',
-        code: EErrors.INVALID_TYPES_ERROR,
-      });
-    }
-
+    const parsedCount = this._validateQty(count, 'productos');
     const products = [];
-    
+    const statusArray = Object.values(PRODUCT_STATUS);
+
     for (let i = 0; i < parsedCount; i++) {
+      const status = faker.helpers.arrayElement(statusArray);
+
+      let expirationDate;
+      if (status === PRODUCT_STATUS.EXPIRED) {
+        expirationDate = faker.date.recent({ days: 15 });
+      } else if (status === PRODUCT_STATUS.EXPIRING) {
+        expirationDate = faker.date.soon({ days: 7 });
+      } else {
+        expirationDate = faker.date.future({ years: 1 });
+      }
+
       products.push({
-        title: faker.commerce.productName(),
+        name: faker.commerce.productName(),
         description: faker.commerce.productDescription(),
-        price: parseFloat(faker.commerce.price({ min: 1000, max: 50000 })),
-        stock: faker.number.int({ min: 10, max: 200 }),
-        category: faker.commerce.department(),
-        code: faker.string.alphanumeric(6).toUpperCase(),
-        status: true,
+        pricePerKg: parseFloat(faker.commerce.price({ min: 4500, max: 25000, dec: 2 })),
+        stockKg: parseFloat(faker.number.float({ min: 5, max: 200, fractionDigits: 2 })),
+        category: 'Carne Vacuna',
+        batchNumber: `LOTE-${faker.string.alphanumeric(6).toUpperCase()}`,
+        expirationDate,
+        status,
       });
     }
     return products;
   }
 
-  /**
-   * Inserta registros de prueba masivos en MongoDB de forma controlada (Seeding) con manejo de errores.
-   * @param {string} entity - Tipo de entidad a sembrar ('users', 'products', etc.).
-   * @param {number} qty - Cantidad de registros a insertar.
-   * @returns {Object} Resumen con la cantidad de elementos insertados y la colección afectada.
-   */
-  async seedDatabase(entity, qty = 10) {
-    const validEntities = ['users', 'products'];
+  generateEvents(count = 10, organizerIds = []) {
+    const parsedCount = this._validateQty(count, 'eventos');
+    const events = [];
+    const statusArray = Object.values(EVENT_STATUS);
 
-    if (!entity || !validEntities.includes(entity.toLowerCase())) {
+    for (let i = 0; i < parsedCount; i++) {
+      const organizer =
+        organizerIds.length > 0
+          ? faker.helpers.arrayElement(organizerIds)
+          : faker.database.mongodbObjectId();
+
+      events.push({
+        title: faker.company.catchPhrase(),
+        description: faker.lorem.sentence(),
+        category: faker.helpers.arrayElement(['Capacitación', 'Degustación', 'Feria', 'Reunión']),
+        date: faker.date.future({ years: 1 }),
+        location: `${faker.location.city()}, Córdoba`,
+        capacity: faker.number.int({ min: 20, max: 300 }),
+        price: parseFloat(faker.commerce.price({ min: 0, max: 15000, dec: 2 })),
+        status: faker.helpers.arrayElement(statusArray),
+        organizer,
+      });
+    }
+    return events;
+  }
+
+  generateTickets(count = 10, userIds = [], eventIds = []) {
+    const parsedCount = this._validateQty(count, 'tickets');
+    const tickets = [];
+    const statusArray = Object.values(TICKET_STATUS);
+
+    for (let i = 0; i < parsedCount; i++) {
+      const user =
+        userIds.length > 0
+          ? faker.helpers.arrayElement(userIds)
+          : faker.database.mongodbObjectId();
+
+      const event =
+        eventIds.length > 0
+          ? faker.helpers.arrayElement(eventIds)
+          : faker.database.mongodbObjectId();
+
+      const status = faker.helpers.arrayElement(statusArray);
+
+      tickets.push({
+        user,
+        event,
+        status,
+        quantity: faker.number.int({ min: 1, max: 5 }),
+        reservationCode: `RES-${faker.string.alphanumeric(8).toUpperCase()}`,
+        cancelledAt: status === TICKET_STATUS.CANCELLED ? new Date() : null,
+        receipts: [],
+      });
+    }
+    return tickets;
+  }
+
+  async seedDatabase(entity, qty = 10) {
+    const validEntities = ['users', 'products', 'events', 'tickets'];
+    const normalizedEntity = entity?.toLowerCase();
+
+    if (!normalizedEntity || !validEntities.includes(normalizedEntity)) {
       CustomError.createError({
         name: 'InvalidEntityError',
         cause: `Entidad solicitada: [${entity}] no soportada o ausente.`,
@@ -103,12 +150,13 @@ export class MockService {
       });
     }
 
+    const parsedQty = this._validateQty(qty, normalizedEntity);
     let insertedCount = 0;
 
     try {
-      switch (entity.toLowerCase()) {
+      switch (normalizedEntity) {
         case 'users': {
-          const mockUsers = this.generateUsers(qty);
+          const mockUsers = this.generateUsers(parsedQty);
           for (const user of mockUsers) {
             await userRepository.create(user);
             insertedCount++;
@@ -116,23 +164,51 @@ export class MockService {
           break;
         }
         case 'products': {
-          const mockProducts = this.generateProducts(qty);
+          const mockProducts = this.generateProducts(parsedQty);
           for (const product of mockProducts) {
             await productRepository.create(product);
             insertedCount++;
           }
           break;
         }
+        case 'events': {
+          // Garantizamos al menos un usuario real como organizador
+          const createdUser = await userRepository.create(this.generateUsers(1)[0]);
+          const organizerId = createdUser._id ?? createdUser.id;
+          const mockEvents = this.generateEvents(parsedQty, [organizerId]);
+          for (const event of mockEvents) {
+            await eventRepository.createEvent(event);
+            insertedCount++;
+          }
+          break;
+        }
+        case 'tickets': {
+          // Garantizamos relaciones reales con un usuario y un evento existentes
+          const createdUser = await userRepository.create(this.generateUsers(1)[0]);
+          const userId = createdUser._id ?? createdUser.id;
+          const createdEvent = await eventRepository.createEvent(
+            this.generateEvents(1, [userId])[0]
+          );
+          const eventId = createdEvent._id ?? createdEvent.id;
+          const mockTickets = this.generateTickets(
+            parsedQty,
+            [userId],
+            [eventId]
+          );
+          for (const ticket of mockTickets) {
+            await ticketRepository.create(ticket);
+            insertedCount++;
+          }
+          break;
+        }
       }
     } catch (error) {
-      // Si el error ya es un CustomError controlado, lo propagamos tal cual
       if (error.code) throw error;
 
-      // Si falla la base de datos durante la inserción, disparamos un DATABASE_ERROR
       CustomError.createError({
         name: 'DatabaseSeedError',
         cause: error.message,
-        message: `Ocurrió un error crítico al intentar insertar los registros en la colección [${entity}].`,
+        message: `Ocurrió un error crítico al intentar insertar los registros en la colección [${normalizedEntity}].`,
         code: EErrors.DATABASE_ERROR,
       });
     }
@@ -140,7 +216,7 @@ export class MockService {
     return {
       success: true,
       inserted: insertedCount,
-      collection: entity.toLowerCase(),
+      collection: normalizedEntity,
     };
   }
 }
