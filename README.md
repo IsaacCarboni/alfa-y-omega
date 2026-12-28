@@ -41,14 +41,14 @@ Copiá `.env.example` a `.env` y completá los valores antes de iniciar:
 - **Carga controlada en MongoDB:** `POST /api/mocks/seed?entity=users&qty=10` (acepta `users`, `products`, `events` y `tickets`, con tope `qty` de `1` a `100` y relaciones reales entre organizador, usuario y evento) inserta datos de prueba en la colección correspondiente.
 - **Ejemplo de seeding (`POST /api/mocks/seed?entity=products&qty=2`):**
 
-  ```json
-  {
-    "status": "success",
-    "message": "Seeding completado exitosamente en la colección [products]",
-    "success": true,
-    "inserted": 2,
-    "collection": "products"
-  }
+```json
+{
+  "status": "success",
+  "message": "Seeding completado exitosamente en la colección [products]",
+  "success": true,
+  "inserted": 2,
+  "collection": "products"
+}
 Contrato uniforme de errores: El middleware centralizado normaliza las respuestas en formato { "status": "error", "error": "...", "message": "..." }. Cantidades inválidas, cero, negativas, fuera de tope (> 100) o entidades no soportadas devuelven 400 con el error de dominio correspondiente.
 
 Instalación y ejecución local
